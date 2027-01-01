@@ -1,0 +1,36 @@
+# The worker: a loop that lasts 5 h 30 and then starts its successor. A new loop replaces the running one and
+# resumes from the JOB_* repository variables. The cron restarts it if the chain ever breaks.
+name: loop
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
+    paths: [src/**, package.json, bun.lock, .github/workflows/loop.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: worker
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  loop:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile --production
+      - run: bun src/entrypoint.ts
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TRUSTED_LOGINS: ${{ vars.TRUSTED_LOGINS }}
+          LOOP_MINUTES: ${{ vars.LOOP_MINUTES }}
